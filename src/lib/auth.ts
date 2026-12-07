@@ -147,3 +147,15 @@ export async function getCardAccessRole(
   }
   return null;
 }
+
+export async function isAnyAdminAuthenticated(slug?: string): Promise<boolean> {
+  if (await isSuperAdminAuthenticated()) {
+    return true;
+  }
+  const cookieStore = await cookies();
+  const token = cookieStore.get(CARD_COOKIE_NAME)?.value;
+  const payload = verifyToken(token);
+  if (payload?.role !== 'card_admin') return false;
+  if (slug && payload.slug !== slug) return false;
+  return true;
+}

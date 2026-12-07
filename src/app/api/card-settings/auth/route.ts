@@ -7,7 +7,7 @@ function getExpectedPin(): string {
   return (
     process.env.CARD_ADMIN_PIN ||
     process.env.NEXT_PUBLIC_CARD_ADMIN_PIN ||
-    '7394'
+    '1423'
   ).trim();
 }
 

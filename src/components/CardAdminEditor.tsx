@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   KeyRound,
+  Languages,
   Loader2,
   Lock,
   Moon,
@@ -39,8 +40,43 @@ import {
 import { ICON_OPTIONS } from '@/components/CardIcon';
 import { PublicCardView } from '@/components/PublicCardView';
 import { QrCodePanel } from '@/components/QrCodePanel';
+import { translateBatch } from '@/lib/translateClient';
+import { useAdminTranslation } from '@/lib/useAdminTranslation';
 
 type EditorTab = 'profile' | 'buttons' | 'design' | 'qr' | 'preview';
+
+const BASE_EDITOR_STRINGS = {
+  setupTitle: 'Настройка визитки',
+  superAdminBack: 'Супер-Админ • К списку',
+  open: 'Открыть',
+  save: 'Сохранить',
+  translateCard: 'Перевести карточку',
+  autoTranslateOnSave: 'Авто-перевод при сохранении',
+  logoutLock: 'Выйти / Lock',
+  savedMsg: 'Изменения сохранены',
+  translatedMsg: 'Тексты этой карты переведены',
+  tabProfile: 'Профиль',
+  tabButtons: 'Кнопки',
+  tabDesign: 'Дизайн',
+  tabQr: 'QR-код',
+  tabPreview: 'Вид',
+  mainInfo: 'Основная информация',
+  monogramLabel: 'Монограмма (2–3 буквы)',
+  logoLabel: 'Логотип / Фото (необязательно)',
+  upload: 'Загрузить',
+  businessName: 'Название бизнеса или Имя',
+  subtitleLabel: 'Подзаголовок / Категория и город',
+  phoneLabel: 'Телефон (для кнопки «Сохранить контакт»)',
+  addressLabel: 'Адрес',
+  hoursLabel: 'Часы работы',
+  buttonsTitle: 'Кнопки на визитке',
+  addButton: 'Добавить кнопку',
+  designTheme: 'Тема оформления',
+  darkTheme: 'Тёмная (Luxury)',
+  lightTheme: 'Светлая',
+  accentColorTitle: 'Акцентный цвет кнопок и иконок',
+  livePreview: 'Живой предпросмотр визитки',
+};
 
 export function CardAdminEditor({
   initialCard,
@@ -53,22 +89,89 @@ export function CardAdminEditor({
   const [card, setCard] = useState<AdminCardData>(initialCard);
   const [activeTab, setActiveTab] = useState<EditorTab>('profile');
   const [saving, setSaving] = useState(false);
+  const [translatingCard, setTranslatingCard] = useState(false);
+  const [autoTranslateOnSave, setAutoTranslateOnSave] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { lang, setLang, t, translatingUi } = useAdminTranslation(
+    BASE_EDITOR_STRINGS,
+    card.slug
+  );
 
   // Super Admin credential override fields
   const [clientLogin, setClientLogin] = useState(initialCard.adminLogin);
   const [clientPassword, setClientPassword] = useState('');
+
+  const translateCurrentCardOnly = async (
+    sourceCard: AdminCardData,
+    targetLang: 'ru' | 'uz'
+  ): Promise<AdminCardData> => {
+    const profileTexts = [
+      sourceCard.profile.title || '',
+      sourceCard.profile.subtitle || '',
+      sourceCard.profile.address || '',
+      sourceCard.profile.workingHours || '',
+    ];
+    const buttonTexts = sourceCard.buttons.flatMap((b) => [
+      b.title || '',
+      b.subtitle || '',
+    ]);
+
+    const allTranslated = await translateBatch(
+      [...profileTexts, ...buttonTexts],
+      targetLang,
+      sourceCard.slug
+    );
+
+    const nextProfile = {
+      ...sourceCard.profile,
+      title: allTranslated[0] ?? sourceCard.profile.title,
+      subtitle: allTranslated[1] ?? sourceCard.profile.subtitle,
+      address: allTranslated[2] ?? sourceCard.profile.address,
+      workingHours: allTranslated[3] ?? sourceCard.profile.workingHours,
+    };
+
+    const nextButtons = sourceCard.buttons.map((b, idx) => ({
+      ...b,
+      title: allTranslated[4 + idx * 2] ?? b.title,
+      subtitle: allTranslated[4 + idx * 2 + 1] ?? b.subtitle,
+    }));
+
+    return {
+      ...sourceCard,
+      profile: nextProfile,
+      buttons: nextButtons,
+    };
+  };
+
+  const handleTranslateCard = async () => {
+    setTranslatingCard(true);
+    setError(null);
+    try {
+      const updated = await translateCurrentCardOnly(card, lang);
+      setCard(updated);
+      setSaveMessage(`${t.translatedMsg} (${lang.toUpperCase()})`);
+      setTimeout(() => setSaveMessage(null), 2500);
+    } catch {
+      setError('Не удалось перевести тексты карты');
+    } finally {
+      setTranslatingCard(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
     setError(null);
     setSaveMessage(null);
     try {
+      const cardToSave = autoTranslateOnSave
+        ? await translateCurrentCardOnly(card, lang)
+        : card;
+
       const payload: Record<string, unknown> = {
-        profile: card.profile,
-        theme: card.theme,
-        buttons: card.buttons,
+        profile: cardToSave.profile,
+        theme: cardToSave.theme,
+        buttons: cardToSave.buttons,
         isConfigured: true,
       };
       if (role === 'super_admin') {
@@ -89,7 +192,7 @@ export function CardAdminEditor({
       } else {
         setCard(data.card);
         setClientPassword('');
-        setSaveMessage('Изменения сохранены');
+        setSaveMessage(t.savedMsg);
         setTimeout(() => setSaveMessage(null), 2500);
       }
     } catch {
@@ -181,13 +284,13 @@ export function CardAdminEditor({
   };
 
   const tabs: { id: EditorTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'profile', label: 'Профиль', icon: <User className="w-4 h-4" /> },
-    { id: 'buttons', label: 'Кнопки', icon: <Sliders className="w-4 h-4" /> },
-    { id: 'design', label: 'Дизайн', icon: <Palette className="w-4 h-4" /> },
-    { id: 'qr', label: 'QR-код', icon: <QrCode className="w-4 h-4" /> },
+    { id: 'profile', label: t.tabProfile, icon: <User className="w-4 h-4" /> },
+    { id: 'buttons', label: t.tabButtons, icon: <Sliders className="w-4 h-4" /> },
+    { id: 'design', label: t.tabDesign, icon: <Palette className="w-4 h-4" /> },
+    { id: 'qr', label: t.tabQr, icon: <QrCode className="w-4 h-4" /> },
     {
       id: 'preview',
-      label: 'Вид',
+      label: t.tabPreview,
       icon: <Eye className="w-4 h-4" />,
     },
   ];
@@ -203,7 +306,7 @@ export function CardAdminEditor({
             </span>
             <div>
               <div className="text-sm font-bold leading-tight">
-                {card.profile.title || 'Настройка визитки'}
+                {card.profile.title || t.setupTitle}
               </div>
               <div className="text-[11px] text-zinc-400 font-mono">
                 /{card.slug}
@@ -215,12 +318,55 @@ export function CardAdminEditor({
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2.5 py-1 rounded-full hover:bg-emerald-500/25 transition"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Супер-Админ • К списку</span>
+                <span>{t.superAdminBack}</span>
               </Link>
             )}
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Admin-only Language Switcher (RU / UZ) */}
+            <div className="inline-flex items-center rounded-xl bg-zinc-900 border border-white/10 p-0.5">
+              <button
+                type="button"
+                onClick={() => setLang('ru')}
+                disabled={translatingUi}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  lang === 'ru'
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                RU
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('uz')}
+                disabled={translatingUi}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  lang === 'uz'
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                UZ
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleTranslateCard}
+              disabled={translatingCard}
+              title={t.translateCard}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium transition disabled:opacity-50"
+            >
+              {translatingCard ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+              ) : (
+                <Languages className="w-3.5 h-3.5 text-amber-400" />
+              )}
+              <span className="hidden md:inline">{t.translateCard}</span>
+            </button>
+
             <div className="hidden md:flex items-center gap-2 text-xs bg-zinc-900 border border-white/10 px-3 py-1.5 rounded-xl">
               <Nfc className="w-3.5 h-3.5 text-amber-400" />
               <span className="font-semibold">
@@ -239,7 +385,7 @@ export function CardAdminEditor({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-medium transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Открыть</span>
+              <span className="hidden sm:inline">{t.open}</span>
             </Link>
 
             <button
@@ -253,18 +399,18 @@ export function CardAdminEditor({
               ) : (
                 <Save className="w-3.5 h-3.5" />
               )}
-              <span>Сохранить</span>
+              <span>{t.save}</span>
             </button>
 
             {role === 'card_admin' && (
               <button
                 type="button"
                 onClick={handleLogout}
-                title="Выйти и заблокировать настройки"
+                title={t.logoutLock}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 hover:text-white transition"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Выйти / Lock</span>
+                <span className="hidden sm:inline">{t.logoutLock}</span>
               </button>
             )}
           </div>
@@ -345,9 +491,22 @@ export function CardAdminEditor({
           {activeTab === 'profile' && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-zinc-900 border border-white/10 p-5 space-y-4">
-                <h2 className="text-sm font-semibold text-white">
-                  Основная информация
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-white">
+                    {t.mainInfo}
+                  </h2>
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoTranslateOnSave}
+                      onChange={(e) => setAutoTranslateOnSave(e.target.checked)}
+                      className="accent-amber-500 rounded"
+                    />
+                    <span>
+                      {t.autoTranslateOnSave} ({lang.toUpperCase()})
+                    </span>
+                  </label>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                   <div>

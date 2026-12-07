@@ -19,8 +19,35 @@ import {
 } from 'lucide-react';
 import { AdminCardData, SuperAdminStats } from '@/types/card';
 import { formatCardNumber, formatTapsCount } from '@/lib/defaults';
+import { useAdminTranslation } from '@/lib/useAdminTranslation';
 
 type FilterTab = 'all' | 'unconfigured' | 'configured';
+
+const BASE_SUPER_STRINGS = {
+  panelTitle: 'Super Admin • NFC Панель',
+  panelSubtitle: 'Управление слотами карт, ссылками и доступами',
+  logout: 'Выйти',
+  totalCards: 'Всего карт',
+  configured: 'Настроены',
+  unconfigured: 'Не настроены',
+  totalTaps: 'Всего касаний',
+  createSlotTitle: 'Создать новый слот карты',
+  createSlotDesc:
+    'Автоматически присваивает следующий номер и генерирует логин/пароль для клиента.',
+  createCardBtn: 'Создать карту',
+  filterAll: 'Все',
+  filterUnconfigured: 'Не настроены',
+  filterConfigured: 'Настроены',
+  searchPlaceholder: 'Поиск по № 0001 или названию...',
+  copyUrl: 'Скопировать ссылку',
+  copied: 'Скопировано',
+  openPage: 'Открыть страницу',
+  edit: 'Редактировать',
+  clear: 'Очистить',
+  freeSlot: 'Свободный слот',
+  statusConfigured: 'Настроена',
+  statusUnconfigured: 'Не настроена',
+};
 
 export function SuperAdminDashboard({
   initialCards,
@@ -45,6 +72,8 @@ export function SuperAdminDashboard({
   } | null>(null);
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { lang, setLang, t, translatingUi } =
+    useAdminTranslation(BASE_SUPER_STRINGS);
 
   const refreshList = async () => {
     const res = await fetch('/api/super-admin/cards');
@@ -164,22 +193,49 @@ export function SuperAdminDashboard({
             </div>
             <div>
               <h1 className="text-base font-bold leading-tight">
-                Super Admin • NFC Панель
+                {t.panelTitle}
               </h1>
-              <p className="text-[11px] text-zinc-400">
-                Управление слотами карт, ссылками и доступами
-              </p>
+              <p className="text-[11px] text-zinc-400">{t.panelSubtitle}</p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 transition"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Выйти</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center rounded-xl bg-zinc-900 border border-white/10 p-0.5">
+              <button
+                type="button"
+                onClick={() => setLang('ru')}
+                disabled={translatingUi}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  lang === 'ru'
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                RU
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('uz')}
+                disabled={translatingUi}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  lang === 'uz'
+                    ? 'bg-amber-500 text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                UZ
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>{t.logout}</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -187,23 +243,23 @@ export function SuperAdminDashboard({
         {/* Stats Row */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-2xl bg-zinc-900 border border-white/10 p-4">
-            <div className="text-xs text-zinc-400 mb-1">Всего карт</div>
+            <div className="text-xs text-zinc-400 mb-1">{t.totalCards}</div>
             <div className="text-2xl font-bold">{stats.totalCards}</div>
           </div>
           <div className="rounded-2xl bg-zinc-900 border border-white/10 p-4">
-            <div className="text-xs text-zinc-400 mb-1">Настроены</div>
+            <div className="text-xs text-zinc-400 mb-1">{t.configured}</div>
             <div className="text-2xl font-bold text-emerald-400">
               {stats.configuredCards}
             </div>
           </div>
           <div className="rounded-2xl bg-zinc-900 border border-white/10 p-4">
-            <div className="text-xs text-zinc-400 mb-1">Не настроены</div>
+            <div className="text-xs text-zinc-400 mb-1">{t.unconfigured}</div>
             <div className="text-2xl font-bold text-amber-400">
               {stats.unconfiguredCards}
             </div>
           </div>
           <div className="rounded-2xl bg-zinc-900 border border-white/10 p-4">
-            <div className="text-xs text-zinc-400 mb-1">Всего касаний</div>
+            <div className="text-xs text-zinc-400 mb-1">{t.totalTaps}</div>
             <div className="text-2xl font-bold flex items-center gap-2">
               <Nfc className="w-5 h-5 text-amber-400" />
               <span>{stats.totalTaps}</span>
@@ -214,11 +270,8 @@ export function SuperAdminDashboard({
         {/* Create New Card Slot Bar */}
         <section className="rounded-2xl bg-zinc-900 border border-white/10 p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold">Создать новый слот карты</h2>
-            <p className="text-xs text-zinc-400">
-              Автоматически присваивает следующий номер (№ 0003, № 0004...) и
-              генерирует логин/пароль для клиента.
-            </p>
+            <h2 className="text-sm font-semibold">{t.createSlotTitle}</h2>
+            <p className="text-xs text-zinc-400">{t.createSlotDesc}</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -240,7 +293,7 @@ export function SuperAdminDashboard({
               ) : (
                 <Plus className="w-4 h-4" />
               )}
-              <span>Создать карту</span>
+              <span>{t.createCardBtn}</span>
             </button>
           </div>
         </section>
@@ -289,14 +342,14 @@ export function SuperAdminDashboard({
           <div className="flex items-center gap-1.5">
             {(
               [
-                { id: 'all', label: `Все (${stats.totalCards})` },
+                { id: 'all', label: `${t.filterAll} (${stats.totalCards})` },
                 {
                   id: 'unconfigured',
-                  label: `Не настроены (${stats.unconfiguredCards})`,
+                  label: `${t.filterUnconfigured} (${stats.unconfiguredCards})`,
                 },
                 {
                   id: 'configured',
-                  label: `Настроены (${stats.configuredCards})`,
+                  label: `${t.filterConfigured} (${stats.configuredCards})`,
                 },
               ] as { id: FilterTab; label: string }[]
             ).map((tab) => (
@@ -321,7 +374,7 @@ export function SuperAdminDashboard({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Поиск по № 0001 или названию..."
+              placeholder={t.searchPlaceholder}
               className="w-full bg-zinc-900 border border-white/10 rounded-xl pl-9 pr-3.5 py-2 text-xs text-white focus:border-amber-500/50 outline-none"
             />
           </div>
@@ -347,7 +400,7 @@ export function SuperAdminDashboard({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-sm truncate">
-                        {card.profile.title || 'Свободный слот'}
+                        {card.profile.title || t.freeSlot}
                       </span>
                       <span
                         className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${
@@ -356,7 +409,9 @@ export function SuperAdminDashboard({
                             : 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
                         }`}
                       >
-                        {card.isConfigured ? 'Настроена' : 'Не настроена'}
+                        {card.isConfigured
+                          ? t.statusConfigured
+                          : t.statusUnconfigured}
                       </span>
                     </div>
 
@@ -385,12 +440,12 @@ export function SuperAdminDashboard({
                     {copiedSlug === card.slug ? (
                       <>
                         <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-400">Скопировано</span>
+                        <span className="text-emerald-400">{t.copied}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Скопировать ссылку</span>
+                        <span>{t.copyUrl}</span>
                       </>
                     )}
                   </button>
@@ -401,7 +456,7 @@ export function SuperAdminDashboard({
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-medium transition"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Открыть страницу</span>
+                    <span>{t.openPage}</span>
                   </Link>
 
                   <Link
@@ -409,7 +464,7 @@ export function SuperAdminDashboard({
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>Редактировать</span>
+                    <span>{t.edit}</span>
                   </Link>
 
                   <button
@@ -420,7 +475,7 @@ export function SuperAdminDashboard({
                     title="Сбросить карту в исходное состояние"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Очистить</span>
+                    <span>{t.clear}</span>
                   </button>
 
                   <button
