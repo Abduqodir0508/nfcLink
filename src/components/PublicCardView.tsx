@@ -1,16 +1,18 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Check,
   ChevronRight,
   Clock,
   Copy,
+  Loader2,
   Lock,
   MapPin,
   Nfc,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { CardButton, PublicCardData } from '@/types/card';
 import { formatCardNumber, formatTapsCount } from '@/lib/defaults';
@@ -47,10 +49,49 @@ export function PublicCardView({
   card: PublicCardData;
   previewMode?: boolean;
 }) {
+  const router = useRouter();
   const [liveTapCount, setLiveTapCount] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinLoading, setPinLoading] = useState(false);
   const tapSentRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const openPinModal = () => {
+    setPin('');
+    setPinError('');
+    setPinModalOpen(true);
+  };
+
+  const handlePinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pin.length !== 4) {
+      setPinError('Введите 4-значный PIN-код');
+      return;
+    }
+    setPinError('');
+    setPinLoading(true);
+    try {
+      const res = await fetch('/api/card-settings/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: card.slug, pin }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPinError(data.error || 'Неверный PIN-код');
+        setPinLoading(false);
+        return;
+      }
+      setPinModalOpen(false);
+      router.push(`/${card.slug}/admin`);
+    } catch {
+      setPinError('Ошибка сети. Попробуйте ещё раз.');
+      setPinLoading(false);
+    }
+  };
 
   const tapCount = liveTapCount ?? card.tapCount;
 
@@ -185,15 +226,74 @@ export function PublicCardView({
           <p className="text-sm opacity-70 mb-6">
             Эта умная NFC-визитка ещё не настроена владельцем.
           </p>
-          <Link
-            href={`/${card.slug}/admin`}
+          <button
+            type="button"
+            onClick={openPinModal}
             className="inline-flex items-center justify-center gap-2 w-full py-3.5 px-5 rounded-2xl font-semibold text-sm transition-transform active:scale-[0.98]"
             style={{ backgroundColor: accent, color: accentTextColor }}
           >
             <Lock className="w-4 h-4" />
             Настроить карту
-          </Link>
+          </button>
         </div>
+
+        {pinModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm px-4">
+            <div className="w-full max-w-[360px] rounded-3xl bg-zinc-900 border border-white/15 p-6 text-zinc-100 shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[11px] font-mono text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full">
+                  {formatCardNumber(card.cardNumber)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPinModalOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mb-3">
+                <Lock className="w-5 h-5" />
+              </div>
+              <h2 className="text-lg font-bold mb-1">Вход в настройки карты</h2>
+              <p className="text-xs text-zinc-400 mb-4">
+                Введите 4-значный PIN-код для доступа к редактированию.
+              </p>
+              <form onSubmit={handlePinSubmit} className="space-y-3.5">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={4}
+                  autoFocus
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setPinError('');
+                  }}
+                  placeholder="••••"
+                  className="w-full text-center tracking-[0.6em] text-2xl font-mono bg-zinc-950 border border-white/15 focus:border-amber-500 outline-none rounded-2xl py-3 px-4 text-white"
+                />
+                {pinError && (
+                  <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2 text-center">
+                    {pinError}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={pinLoading || pin.length !== 4}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition disabled:opacity-50"
+                >
+                  {pinLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    'Подтвердить'
+                  )}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -413,18 +513,83 @@ export function PublicCardView({
         {/* Discreet Admin Link */}
         {!previewMode && (
           <footer className="mt-7 flex justify-center">
-            <Link
-              href={`/${card.slug}/admin`}
+            <button
+              type="button"
+              onClick={openPinModal}
               className={`inline-flex items-center gap-1.5 text-[11px] transition-opacity opacity-45 hover:opacity-90 ${
                 isDark ? 'text-zinc-400' : 'text-slate-500'
               }`}
             >
               <Lock className="w-3 h-3" />
               <span>Вход в настройки карты</span>
-            </Link>
+            </button>
           </footer>
         )}
       </main>
+
+      {/* 4-digit PIN Modal */}
+      {pinModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm px-4">
+          <div className="w-full max-w-[360px] rounded-3xl bg-zinc-900 border border-white/15 p-6 text-zinc-100 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-[11px] font-mono text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full">
+                {formatCardNumber(card.cardNumber)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPinModalOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mb-3">
+              <Lock className="w-5 h-5" />
+            </div>
+
+            <h2 className="text-lg font-bold mb-1">Вход в настройки карты</h2>
+            <p className="text-xs text-zinc-400 mb-4">
+              Введите 4-значный PIN-код для доступа к редактированию.
+            </p>
+
+            <form onSubmit={handlePinSubmit} className="space-y-3.5">
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={4}
+                autoFocus
+                value={pin}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setPinError('');
+                }}
+                placeholder="••••"
+                className="w-full text-center tracking-[0.6em] text-2xl font-mono bg-zinc-950 border border-white/15 focus:border-amber-500 outline-none rounded-2xl py-3 px-4 text-white"
+              />
+
+              {pinError && (
+                <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2 text-center">
+                  {pinError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={pinLoading || pin.length !== 4}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition disabled:opacity-50"
+              >
+                {pinLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  'Подтвердить'
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

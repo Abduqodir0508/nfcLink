@@ -11,7 +11,7 @@ import {
   Eye,
   KeyRound,
   Loader2,
-  LogOut,
+  Lock,
   Moon,
   Nfc,
   Palette,
@@ -100,9 +100,10 @@ export function CardAdminEditor({
   };
 
   const handleLogout = async () => {
-    await fetch(`/api/cards/${encodeURIComponent(card.slug)}/auth`, {
+    await fetch('/api/card-settings/auth', {
       method: 'DELETE',
     });
+    router.push(`/${card.slug}`);
     router.refresh();
   };
 
@@ -259,10 +260,11 @@ export function CardAdminEditor({
               <button
                 type="button"
                 onClick={handleLogout}
-                title="Выйти"
-                className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-white transition"
+                title="Выйти и заблокировать настройки"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs text-zinc-300 hover:text-white transition"
               >
-                <LogOut className="w-4 h-4" />
+                <Lock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Выйти / Lock</span>
               </button>
             )}
           </div>
